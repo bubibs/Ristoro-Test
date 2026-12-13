@@ -659,7 +659,7 @@
       p.price ? 'Prezzo: ' + L.formatPrice(p.price, p._type) : '',
       p.rating ? 'Voto: ' + '★'.repeat(Math.min(5, p.rating)) : '',
       p.notes ? 'Note: ' + p.notes : '',
-      'Naviga: ' + navUrl(p)
+      'Apri in Maps: ' + L.shareUrl(p)
     ].filter(Boolean);
     var text = lines.join('\n');
     if (navigator.share) {

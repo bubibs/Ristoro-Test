@@ -156,4 +156,13 @@ check('ruoli: proprietario, editor, viewer, estraneo', () => {
   assert.strictEqual(L.isValidEmail('non-email'), false);
 });
 
+check('condivisione: link Google Maps universale (Android+iPhone)', () => {
+  assert.strictEqual(
+    L.shareUrl({ name: 'Hotel X', lat: 45.5416, lng: 10.2118 }),
+    'https://www.google.com/maps/search/?api=1&query=45.5416%2C10.2118');
+  assert.strictEqual(
+    L.shareUrl({ name: 'Hotel X', address: 'Via Roma 1', city: 'Verona', country: 'Italia' }),
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Hotel X, Via Roma 1, Verona, Italia'));
+});
+
 console.log(passed + '/' + passed + ' test superati');

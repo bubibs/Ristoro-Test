@@ -207,6 +207,16 @@
   }
   function canEdit(role) { return role === 'owner' || role === 'editor'; }
 
+  // Link di condivisione universale (Android + iPhone): Google Maps.
+  // Coordinate precise se ci sono (posti GPS), altrimenti nome+indirizzo.
+  // La navigazione personale di Fabio resta Apple Maps (navUrl in app.js).
+  function shareUrl(p) {
+    p = p || {};
+    var q = (p.lat != null && p.lng != null) ? p.lat + ',' + p.lng
+      : [p.name, p.address, p.city, p.country].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  }
+
   var api = {
     escapeHtml: escapeHtml,
     toNumber: toNumber,
@@ -230,7 +240,8 @@
     normalizeEmail: normalizeEmail,
     isValidEmail: isValidEmail,
     roleFor: roleFor,
-    canEdit: canEdit
+    canEdit: canEdit,
+    shareUrl: shareUrl
   };
 
   root.RistoroLogic = api;
