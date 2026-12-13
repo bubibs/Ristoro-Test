@@ -32,8 +32,9 @@ Produzione `bubibs/ristoro` e dati reali non toccati.
 - Export backup JSON e annulla eliminazione per 6 secondi.
 - Sicurezza client: rendering con `textContent`/escape HTML, niente nomi o note
   inseriti come HTML grezzo.
-- Login Google predisposto (menu ⋯) ma non obbligatorio finché le regole
-  Firestore non vengono chiuse.
+- Login Google **obbligatorio**: senza accesso nessun dato è visibile.
+  Condivisione dal menu (solo proprietario): colleghi per email con ruolo
+  sola lettura o modifica, salvati in `config/sharing`.
 - Restyling Orari: blu notte `#0f172a`, oro, Tricolore, THE ITALIAN JOB,
   pulsanti grandi, niente toast invasivi (solo barra “Annulla” per eliminazioni).
 
@@ -54,39 +55,16 @@ node --check app.js && node --check logic.js && node --check firebase-db.js && n
    liste, mappa, offline.
 5. Solo dopo l'ok di Fabio valutare migrazione dati veri e sostituzione produzione.
 
-## Regole Firebase da verificare (Fabio, in console)
+## Sicurezza: login, condivisione, regole (13 dic 2026)
 
-Progetto: `ristoro-99403` → Firestore Database → Regole.
-
-Se oggi le regole contengono qualcosa come `allow read, write: if true;`,
-chiunque conosca il progetto può leggere/modificare/cancellare i dati.
-
-Obiettivo finale, dopo aver abilitato Google in Authentication e fatto il primo
-login dall'app, regole chiuse sul suo account (sostituire l'email):
-
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isFabio() {
-      return request.auth != null
-        && request.auth.token.email == 'LA_TUA_EMAIL_GOOGLE';
-    }
-    match /{collection}/{doc} {
-      allow read, write: if isFabio();
-    }
-  }
-}
-```
-
-Attenzione: chiudere le regole prima di aver verificato il login blocca anche
-l'app attuale. Ordine sicuro:
-
-1. Firebase Console → Authentication → Sign-in method → abilitare Google.
-2. Authentication → Settings → Authorized domains: aggiungere
-   `bubibs.github.io`.
-3. Aprire la copia di prova, menu ⋯ → Accedi con Google, verificare che entri.
-4. Solo dopo, pubblicare le regole chiuse qui sopra.
-5. Riaprire copia di prova e app attuale: se l'app attuale non ha login,
-   smetterà di leggere i dati finché non viene aggiornata. Valutare insieme
-   il momento giusto per chiudere le regole.
+- Backup completo prima delle modifiche:
+  `hidden_files/backup-ristoro-2026-12-13-0605.json` (41 posti: 14/5/22),
+  copia per Fabio in `your_files/ristoro-backup/`.
+- Città/paese salvati dentro tutti i 41 documenti (solo campi `city`/
+  `country` aggiunti, nessun altro campo toccato; verificato contro backup).
+- Login Google obbligatorio nella copia di prova; ruoli in
+  `config/sharing` (owner `bubibs@gmail.com`, members email→viewer/editor).
+- Regole Firestore chiuse pronte in `regole-firestore.txt`, **non ancora
+  pubblicate**: pubblicarle spegne la vecchia app senza login. Istruzioni
+  passo passo nel file stesso (prima abilitare Google in Authentication e
+  autorizzare `bubibs.github.io`, verificare il login, poi pubblicare).

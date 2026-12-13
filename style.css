@@ -194,3 +194,15 @@ h3{margin:22px 0 10px;font-size:1.05rem}
   font-weight:850;box-shadow:var(--shadow);animation:slideUp .25s ease both}
 .update-banner span{flex:1}
 .update-banner-close{background:none;border:0;color:#201a05;font-size:1.3rem;font-weight:900;padding:2px 6px}
+
+/* Accesso e condivisione */
+.login-box{max-width:420px;margin:9dvh auto 0;text-align:center;padding:30px 22px;
+  background:var(--surface);border:1px solid var(--border);border-radius:24px}
+.login-pin{font-size:44px;line-height:1}
+.login-box h2{margin:14px 0 8px}
+.login-btn{width:100%;margin-top:18px;padding:15px;font-size:17px}
+.login-error{margin-top:14px;color:#fca5a5;line-height:1.5;font-size:14px}
+.share-row{display:flex;align-items:center;gap:9px;padding:10px 12px;
+  background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.share-email{flex:1;word-break:break-all}
+.share-del{padding:7px 10px}

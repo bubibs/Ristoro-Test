@@ -1,0 +1,74 @@
+REGOLE FIRESTORE — da pubblicare in Firebase Console (progetto ristoro-99403)
+Firestore Database → Regole → sostituisci tutto il contenuto con il blocco
+qui sotto → Pubblica.
+
+ATTENZIONE: appena pubblichi queste regole, la VECCHIA app Ristoro (senza
+login) smette di leggere e scrivere i dati. La copia di prova con login
+continua a funzionare. Pubblica solo quando sei pronto a usare la nuova.
+
+Prima di pubblicare, in ordine:
+1. Firebase Console → Authentication → Sign-in method → abilita Google.
+2. Authentication → Settings → Authorized domains → aggiungi bubibs.github.io
+   (se non c'è già).
+3. Apri la copia di prova e accedi con Google (bubibs@gmail.com): deve
+   entrare e mostrare i tuoi posti.
+4. Solo dopo: Firestore Database → Regole → incolla il blocco → Pubblica.
+5. Riapri la copia di prova: i posti devono esserci ancora.
+
+--- INIZIO REGOLE (copia da qui) ---
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function isOwner() {
+      return signedIn() && email() == 'bubibs@gmail.com';
+    }
+    function sharing() {
+      return get(/databases/$(database)/documents/config/sharing).data;
+    }
+    function role() {
+      return signedIn() && 'members' in sharing() && email() in sharing().members
+        ? sharing().members[email()]
+        : '';
+    }
+    function canRead() {
+      return isOwner() || role() == 'viewer' || role() == 'editor';
+    }
+    function canWrite() {
+      return isOwner() || role() == 'editor';
+    }
+
+    // Posti: proprietario e editor scrivono, viewer legge soltanto.
+    match /work/{doc} {
+      allow read: if canRead();
+      allow write: if canWrite();
+    }
+    match /hotels/{doc} {
+      allow read: if canRead();
+      allow write: if canWrite();
+    }
+    match /restaurants/{doc} {
+      allow read: if canRead();
+      allow write: if canWrite();
+    }
+
+    // Condivisione: chi è autorizzato la legge (per sapere il proprio
+    // ruolo), solo il proprietario la modifica.
+    match /config/sharing {
+      allow read: if canRead();
+      allow write: if isOwner();
+    }
+
+    // Tutto il resto: negato.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+--- FINE REGOLE ---

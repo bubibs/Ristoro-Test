@@ -72,18 +72,37 @@
       await collectionFor(type).doc(id).delete();
     },
 
-    // Login Google predisposto ma NON obbligatorio:
-    // finche' le regole Firestore non vengono chiuse da Fabio in console,
-    // la copia di prova resta utilizzabile senza bloccare l'accesso.
+    // Condivisione: documento config/sharing
+    // { owner: 'bubibs@gmail.com', members: { email: 'viewer'|'editor' } }
+    async getSharing() {
+      var doc = await db.collection('config').doc('sharing').get();
+      return doc.exists ? doc.data() : null;
+    },
+    async saveSharing(sharing) {
+      await db.collection('config').doc('sharing').set(sharing);
+    },
+
+    // Login Google OBBLIGATORIO (decisione Fabio, 13 dic 2026):
+    // senza accesso l'app non mostra nessun dato.
     authUser: function () { return auth ? auth.currentUser : null; },
     onAuth: function (cb) {
-      if (!auth) return function () {};
+      if (!auth) { cb(null); return function () {}; }
       return auth.onAuthStateChanged(cb);
     },
     async signInGoogle() {
       if (!auth) throw new Error('Auth non disponibile');
       var provider = new firebase.auth.GoogleAuthProvider();
-      return auth.signInWithPopup(provider);
+      try {
+        return await auth.signInWithPopup(provider);
+      } catch (err) {
+        // Su iPhone (app Home) il popup puo' essere bloccato: redirect.
+        if (err && (err.code === 'auth/popup-blocked' ||
+                    err.code === 'auth/cancelled-popup-request' ||
+                    err.code === 'auth/operation-not-supported-in-this-environment')) {
+          return auth.signInWithRedirect(provider);
+        }
+        throw err;
+      }
     },
     async signOut() {
       if (auth) await auth.signOut();

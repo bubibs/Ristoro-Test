@@ -187,6 +187,26 @@
     };
   }
 
+  // ---------- accesso e condivisione ----------
+  var OWNER_EMAIL = 'bubibs@gmail.com';
+
+  function normalizeEmail(email) {
+    return String(email || '').trim().toLowerCase();
+  }
+  function isValidEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(email));
+  }
+  // sharing = { owner, members: { 'email': 'viewer'|'editor' } }
+  function roleFor(email, sharing) {
+    var e = normalizeEmail(email);
+    if (!e) return null;
+    if (e === OWNER_EMAIL) return 'owner';
+    var members = (sharing && sharing.members) || {};
+    var role = members[e];
+    return (role === 'viewer' || role === 'editor') ? role : null;
+  }
+  function canEdit(role) { return role === 'owner' || role === 'editor'; }
+
   var api = {
     escapeHtml: escapeHtml,
     toNumber: toNumber,
@@ -205,7 +225,12 @@
     applyGeoEntry: applyGeoEntry,
     applyGeoCache: applyGeoCache,
     needsGeoFetch: needsGeoFetch,
-    computeStats: computeStats
+    computeStats: computeStats,
+    OWNER_EMAIL: OWNER_EMAIL,
+    normalizeEmail: normalizeEmail,
+    isValidEmail: isValidEmail,
+    roleFor: roleFor,
+    canEdit: canEdit
   };
 
   root.RistoroLogic = api;

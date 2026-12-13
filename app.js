@@ -26,8 +26,13 @@
     map: null,
     markers: [],
     pendingDelete: null,
-    user: null
+    user: null,
+    authReady: false, // login verificato (o demo)
+    role: null, // owner | editor | viewer | null
+    sharing: null,
+    authError: ''
   };
+  function canEdit() { return DEMO || L.canEdit(state.role); }
 
   var DEMO_PLACES = {
     work: [
@@ -197,6 +202,7 @@
   }
 
   async function persistUpdate(type, place, patch) {
+    if (!canEdit()) return; // sola lettura: nessuna modifica
     Object.assign(place, patch);
     saveCache();
     if (DEMO || String(place.id).indexOf('demo-') === 0) return;
@@ -226,9 +232,60 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function renderLogin(main) {
+    var box = el('div', 'login-box');
+    box.appendChild(el('div', 'login-pin', '📍'));
+    box.appendChild(el('h2', '', 'Accedi per vedere i tuoi posti'));
+    if (!state.authReady) {
+      box.appendChild(el('p', 'muted', 'Verifica accesso in corso…'));
+    } else if (state.user && !state.role) {
+      box.appendChild(el('p', 'muted',
+        'Sei entrato come ' + (state.user.email || '') + ', ma questo account non è autorizzato. ' +
+        'Chiedi a Fabio di aggiungerti dalla condivisione, oppure esci e accedi con l’account giusto.'));
+      var out = el('button', 'btn', 'Esci e cambia account');
+      out.onclick = async function () { await window.DB.signOut(); };
+      box.appendChild(out);
+    } else {
+      box.appendChild(el('p', 'muted',
+        'Hotel, ristoranti e luoghi di intervento sono protetti: entra con il tuo account Google.'));
+      var btn = el('button', 'btn btn-gold login-btn', '🔐 Accedi con Google');
+      btn.onclick = async function () {
+        btn.disabled = true; btn.textContent = 'Accesso in corso…';
+        state.authError = '';
+        try { await window.DB.signInGoogle(); }
+        catch (e) {
+          btn.disabled = false; btn.textContent = '🔐 Accedi con Google';
+          state.authError = loginErrorText(e);
+          render();
+        }
+      };
+      box.appendChild(btn);
+      if (state.authError) box.appendChild(el('p', 'login-error', state.authError));
+    }
+    main.appendChild(box);
+  }
+
+  function loginErrorText(e) {
+    var code = e && e.code;
+    if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
+      return 'Accesso Google non ancora attivo: va abilitato in Firebase Console → Authentication → Sign-in method → Google. ' +
+        'Finché non è attivo, nessuno può entrare (i dati restano al sicuro).';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return 'Dominio non autorizzato: in Firebase Console → Authentication → Settings → Authorized domains va aggiunto bubibs.github.io.';
+    }
+    if (code === 'auth/popup-closed-by-user') return 'Accesso annullato: riprova quando vuoi.';
+    if (code === 'auth/network-request-failed') return 'Nessuna connessione: riprova quando torna la rete.';
+    return 'Accesso non riuscito (' + (code || 'errore sconosciuto') + '). Riprova; se continua, controlla la configurazione in Firebase Console.';
+  }
+
   function render() {
     var main = $('#app-content');
     main.innerHTML = '';
+    if (!DEMO && (!state.authReady || !state.user || !state.role)) {
+      renderLogin(main);
+      return;
+    }
     if (!state.loaded) {
       main.appendChild(el('div', 'skeleton'));
       var s2 = el('div', 'skeleton'); s2.style.marginTop = '13px'; main.appendChild(s2);
@@ -276,7 +333,7 @@
     var segna = el('button', 'segna-qui');
     segna.innerHTML = '<span class="pin">📍</span><span><b>Segna qui</b><span>GPS automatico · solo il nome · 10 secondi</span></span>';
     segna.onclick = openQuickAdd;
-    main.appendChild(segna);
+    if (canEdit()) main.appendChild(segna);
 
     main.appendChild(statsStrip());
 
@@ -410,7 +467,7 @@
     head.appendChild(el('h2', '', TYPES[type].icon + ' ' + TYPES[type].label));
     var add = el('button', 'btn btn-gold', '+ Aggiungi');
     add.onclick = function () { openForm(type, null); };
-    head.appendChild(add);
+    if (canEdit()) head.appendChild(add);
     main.appendChild(head);
 
     var search = el('input', 'search-bar');
@@ -528,6 +585,7 @@
     top.appendChild(titleBox);
     var fav = el('button', 'fav-btn' + (p.favorite ? ' on' : ''), p.favorite ? '★' : '☆');
     fav.title = 'Preferito';
+    fav.disabled = !canEdit();
     fav.onclick = async function (e) {
       e.stopPropagation();
       await persistUpdate(type, findPlace(type, p.id), { favorite: !p.favorite, updatedAt: new Date().toISOString() });
@@ -768,6 +826,7 @@
 
   // Segna qui: GPS automatico, categoria, solo nome obbligatorio.
   function openQuickAdd() {
+    if (!canEdit()) return;
     var chosen = 'hotels';
     var coords = state.location ? Object.assign({}, state.location) : null;
     var geoInfo = null;
@@ -931,7 +990,7 @@
         await persistUpdate(type, place, { favorite: !place.favorite, updatedAt: new Date().toISOString() });
         closeSheet(); render();
       };
-      actions.appendChild(fav);
+      if (canEdit()) actions.appendChild(fav);
       sheet.appendChild(actions);
 
       var row2 = el('div', 'grid2'); row2.style.marginTop = '10px';
@@ -948,15 +1007,16 @@
       var row3 = el('div', 'grid2'); row3.style.marginTop = '10px';
       var edit = el('button', 'btn', '✏️ Modifica');
       edit.onclick = function () { openForm(type, place); };
-      row3.appendChild(edit);
+      if (canEdit()) row3.appendChild(edit);
       var del = el('button', 'btn btn-danger', '🗑 Elimina');
       del.onclick = function () { closeSheet(); deleteWithUndo(type, place); };
-      row3.appendChild(del);
-      sheet.appendChild(row3);
+      if (canEdit()) row3.appendChild(del);
+      if (canEdit()) sheet.appendChild(row3);
     });
   }
 
   function deleteWithUndo(type, place) {
+    if (!canEdit()) return;
     var index = state.places[type].indexOf(place);
     state.places[type] = state.places[type].filter(function (p) { return p !== place; });
     saveCache(); render();
@@ -984,6 +1044,7 @@
 
   // ---------- modulo completo ----------
   function openForm(type, place) {
+    if (!canEdit()) return;
     var editing = !!place;
     var draft = Object.assign({
       name: '', address: '', city: '', country: '', phone: '', notes: '',
@@ -1252,18 +1313,25 @@
       };
       list.appendChild(refresh);
 
+      if (state.role === 'owner') {
+        var shareBtn = el('button', 'btn', '👥 Condivisione con i colleghi');
+        shareBtn.onclick = openSharing;
+        list.appendChild(shareBtn);
+      }
+
       var login = el('button', 'btn', state.user
-        ? '✓ Accesso Google: ' + (state.user.email || 'attivo')
-        : '🔐 Accedi con Google (predisposto)');
+        ? '✓ ' + (state.user.email || 'Accesso attivo') +
+          (state.role === 'viewer' ? ' · sola lettura' : state.role === 'editor' ? ' · può modificare' : '')
+        : '🔐 Accedi con Google');
       login.onclick = async function () {
         if (state.user) {
           if (confirm('Vuoi uscire dall’account Google?')) {
-            await window.DB.signOut(); closeSheet();
+            closeSheet(); await window.DB.signOut();
           }
           return;
         }
         try { await window.DB.signInGoogle(); closeSheet(); }
-        catch (e) { alert('Accesso non riuscito. Va prima abilitato Google in Firebase Authentication.'); }
+        catch (e) { alert(loginErrorText(e)); }
       };
       list.appendChild(login);
 
@@ -1273,7 +1341,69 @@
 
       sheet.appendChild(list);
       sheet.appendChild(el('p', 'muted small',
-        'Sicurezza: il login è predisposto ma non blocca l’accesso. Per proteggere davvero i dati vanno chiuse le regole Firestore in console (istruzioni nel report).'));
+        'Sicurezza: accesso Google obbligatorio. La protezione completa arriva pubblicando le regole Firestore chiuse in console (istruzioni nel report).'));
+    });
+  }
+
+  // ---------- condivisione (solo proprietario) ----------
+  function openSharing() {
+    if (state.role !== 'owner') return;
+    openSheet(function (sheet) {
+      sheet.appendChild(el('h2', '', '👥 Condivisione con i colleghi'));
+      sheet.appendChild(el('p', 'muted small',
+        'Aggiungi l’email Google del collega: “Sola lettura” vede i posti senza modificarli, ' +
+        '“Può modificare” aggiunge, cambia ed elimina. Il collega entra con quel account Google.'));
+      var members = (state.sharing && state.sharing.members) || {};
+      var listBox = el('div', 'menu-list');
+      var emails = Object.keys(members).sort();
+      if (!emails.length) listBox.appendChild(el('div', 'muted small', 'Nessun collega aggiunto: vedi i posti solo tu.'));
+      emails.forEach(function (email) {
+        var row = el('div', 'share-row');
+        row.appendChild(el('span', 'share-email', email));
+        row.appendChild(el('span', 'badge gold', members[email] === 'editor' ? 'Può modificare' : 'Sola lettura'));
+        var del = el('button', 'btn btn-danger share-del', 'Rimuovi');
+        del.onclick = async function () {
+          if (!confirm('Togliere l’accesso a ' + email + '?')) return;
+          var next = { owner: L.OWNER_EMAIL, members: Object.assign({}, members) };
+          delete next.members[email];
+          try {
+            await window.DB.saveSharing(next);
+            state.sharing = next; openSharing();
+          } catch (e) { alert('Rimozione non riuscita. Controlla la connessione e riprova.'); }
+        };
+        row.appendChild(del);
+        listBox.appendChild(row);
+      });
+      sheet.appendChild(listBox);
+
+      var emailField = el('div', 'field');
+      var emailInput = el('input');
+      emailInput.type = 'email'; emailInput.placeholder = 'email.collega@gmail.com';
+      emailInput.autocomplete = 'off';
+      emailField.appendChild(emailInput);
+      sheet.appendChild(emailField);
+      var roleField = el('div', 'field');
+      var roleSel = el('select');
+      roleSel.innerHTML = '<option value="viewer">Sola lettura</option><option value="editor">Può modificare</option>';
+      roleField.appendChild(roleSel);
+      sheet.appendChild(roleField);
+      var add = el('button', 'btn btn-gold', '+ Aggiungi collega');
+      add.onclick = async function () {
+        var email = L.normalizeEmail(emailInput.value);
+        if (!L.isValidEmail(email)) { alert('Scrivi un’email valida.'); return; }
+        if (email === L.OWNER_EMAIL) { alert('Questa è la tua email: sei già il proprietario.'); return; }
+        var next = { owner: L.OWNER_EMAIL, members: Object.assign({}, members) };
+        next.members[email] = roleSel.value;
+        add.disabled = true;
+        try {
+          await window.DB.saveSharing(next);
+          state.sharing = next; openSharing();
+        } catch (e) {
+          add.disabled = false;
+          alert('Aggiunta non riuscita. Controlla la connessione e riprova.');
+        }
+      };
+      sheet.appendChild(add);
     });
   }
 
@@ -1333,9 +1463,6 @@
   $('#menu-btn').onclick = openMenu;
   window.addEventListener('online', function () { updateOnline(); enrichGeo(); checkForUpdate(); });
   window.addEventListener('offline', updateOnline);
-  if (window.DB && window.DB.onAuth) {
-    window.DB.onAuth(function (user) { state.user = user; });
-  }
 
   // ---------- aggiornamento app (come Orari) ----------
   // Nuova versione: piccolo banner, ricarica SOLO al tocco di Fabio.
@@ -1398,10 +1525,48 @@
 
   setupServiceWorker();
   updateOnline();
-  render();
-  loadAll().then(function () {
+  render(); // schermata di accesso finche' il login non e' verificato
+
+  var startedFor = null;
+  async function onAuthUser(user) {
+    state.user = user;
+    state.authReady = true;
+    if (!user) {
+      // Uscito: via dati e cache dal telefono.
+      state.role = null; state.sharing = null; startedFor = null;
+      state.places = { work: [], hotels: [], restaurants: [] };
+      state.loaded = false;
+      try { localStorage.removeItem(CACHE_KEY); } catch (e) {}
+      render();
+      return;
+    }
+    if (startedFor === user.uid) { render(); return; }
+    startedFor = user.uid;
+    try {
+      state.sharing = await window.DB.getSharing();
+    } catch (e) { state.sharing = null; }
+    state.role = L.roleFor(user.email, state.sharing);
+    if (state.role === 'owner' && !state.sharing) {
+      // Prima volta: crea il documento di condivisione.
+      state.sharing = { owner: L.OWNER_EMAIL, members: {} };
+      try { await window.DB.saveSharing(state.sharing); } catch (e) {}
+    }
+    render();
+    if (!state.role) return; // non autorizzato: nessun dato caricato
+    await loadAll();
     render();
     locate(false);
     enrichGeo();
-  });
+  }
+
+  if (DEMO) {
+    state.authReady = true; state.role = 'owner';
+    loadAll().then(function () { render(); locate(false); enrichGeo(); });
+  } else if (window.DB && window.DB.onAuth) {
+    window.DB.onAuth(onAuthUser);
+  } else {
+    state.authReady = true;
+    state.authError = 'Accesso non disponibile su questo browser.';
+    render();
+  }
 })();

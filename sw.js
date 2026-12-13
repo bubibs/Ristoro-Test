@@ -1,12 +1,12 @@
 // Service worker copia di prova: shell offline, network-first.
-const CACHE_NAME = 'ristoro-test-v7';
+const CACHE_NAME = 'ristoro-test-v8';
 const CORE = [
   './',
   './index.html',
-  './style.css?v=3',
-  './logic.js?v=3',
-  './firebase-db.js?v=2',
-  './app.js?v=5',
+  './style.css?v=4',
+  './logic.js?v=4',
+  './firebase-db.js?v=3',
+  './app.js?v=6',
   './manifest.json',
   './icon.svg',
   './icon-192.png',

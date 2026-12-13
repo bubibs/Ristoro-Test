@@ -139,4 +139,21 @@ check('cache con sola citta: citta visibile, paese ancora da risolvere', () => {
   assert.strictEqual(L.needsGeoFetch(places[0], cache), true);
 });
 
+
+check('ruoli: proprietario, editor, viewer, estraneo', () => {
+  const sharing = { owner: L.OWNER_EMAIL, members: { 'collega@x.it': 'viewer', 'capo@x.it': 'editor' } };
+  assert.strictEqual(L.roleFor(' Bubibs@Gmail.com ', sharing), 'owner');
+  assert.strictEqual(L.roleFor('capo@x.it', sharing), 'editor');
+  assert.strictEqual(L.roleFor('collega@x.it', sharing), 'viewer');
+  assert.strictEqual(L.roleFor('estraneo@x.it', sharing), null);
+  assert.strictEqual(L.roleFor('', sharing), null);
+  assert.strictEqual(L.roleFor('collega@x.it', null), null);
+  assert.strictEqual(L.canEdit('owner'), true);
+  assert.strictEqual(L.canEdit('editor'), true);
+  assert.strictEqual(L.canEdit('viewer'), false);
+  assert.strictEqual(L.canEdit(null), false);
+  assert.strictEqual(L.isValidEmail('a@b.it'), true);
+  assert.strictEqual(L.isValidEmail('non-email'), false);
+});
+
 console.log(passed + '/' + passed + ' test superati');
