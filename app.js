@@ -131,6 +131,56 @@
   }
 
 
+
+  // Citta'/paese dei posti vecchi: derivati in lettura, mai scritti su Firestore.
+  // 1) dall'indirizzo se contiene la citta'; 2) reverse-geocoding dalle
+  // coordinate con cache locale permanente (una volta sola per zona).
+  var GEO_CACHE_KEY = 'ristoro_geo_cache_v1';
+  var enrichingGeo = false;
+  function loadGeoCache() {
+    try { return JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function applyGeo(place, geo) {
+    var changed = false;
+    if (!place.city && geo.city) { place.city = geo.city; changed = true; }
+    if (!place.country && geo.country) { place.country = geo.country; changed = true; }
+    return changed;
+  }
+  async function enrichGeo() {
+    if (DEMO || enrichingGeo) return;
+    enrichingGeo = true;
+    try {
+      var cache = loadGeoCache();
+      var changed = false;
+      var pending = [];
+      Object.keys(TYPES).forEach(function (type) {
+        state.places[type].forEach(function (place) {
+          if (applyGeo(place, L.deriveGeo(place))) changed = true;
+          if ((!place.city || !place.country) && place.lat != null && place.lng != null) {
+            pending.push(place);
+          }
+        });
+      });
+      var done = 0;
+      for (var i = 0; i < pending.length; i++) {
+        var place = pending[i];
+        var key = L.geoCacheKey(place.lat, place.lng);
+        if (!key) continue;
+        if (!cache[key]) {
+          var info = await reverseGeocode(place.lat, place.lng);
+          cache[key] = { city: info ? info.city : '', country: info ? info.country : '' };
+          try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+          await new Promise(function (r) { setTimeout(r, 1100); }); // rispetto limiti Nominatim
+        }
+        if (applyGeo(place, cache[key])) changed = true;
+        done++;
+        if (done % 8 === 0 && changed) { saveCache(); render(); }
+      }
+      if (changed) { saveCache(); render(); }
+    } catch (e) { console.warn('Arricchimento citta/paese non riuscito', e); }
+    enrichingGeo = false;
+  }
+
   async function persistUpdate(type, place, patch) {
     Object.assign(place, patch);
     saveCache();
@@ -173,7 +223,7 @@
       var warn = el('div', 'empty', state.loadError);
       var retry = el('button', 'btn btn-gold', 'Riprova');
       retry.style.marginTop = '14px';
-      retry.onclick = async function () { state.loaded = false; render(); await loadAll(); render(); };
+      retry.onclick = async function () { state.loaded = false; render(); await loadAll(); render(); enrichGeo(); };
       warn.appendChild(document.createElement('br'));
       warn.appendChild(retry);
       main.appendChild(warn);
@@ -184,20 +234,13 @@
   }
 
   function statsStrip() {
-    var places = allPlaces();
-    var cities = {}, countries = {}, visits = 0, favorites = 0;
-    places.forEach(function (p) {
-      if (p.city) cities[String(p.city).toLowerCase()] = true;
-      if (p.country) countries[String(p.country).toLowerCase()] = true;
-      visits += Number(p.visitCount) || 0;
-      if (p.favorite) favorites++;
-    });
+    var st = L.computeStats(allPlaces());
     var wrap = el('div', 'stats');
     [
-      [places.length, 'posti'],
-      [Object.keys(cities).length, 'città'],
-      [Object.keys(countries).length || '—', 'paesi'],
-      [visits, 'visite']
+      [st.total, 'posti'],
+      [st.cities.length, 'città'],
+      [st.countries.length || '—', 'paesi'],
+      [st.visits, 'visite']
     ].forEach(function (pair) {
       var box = el('div', 'stat');
       box.appendChild(el('b', '', String(pair[0])));
@@ -1176,7 +1219,7 @@
       var refresh = el('button', 'btn', '↻ Aggiorna dal cloud');
       refresh.onclick = async function () {
         closeSheet(); state.loaded = false; render();
-        await loadAll(); render();
+        await loadAll(); render(); enrichGeo();
       };
       list.appendChild(refresh);
 
@@ -1207,14 +1250,11 @@
 
   function openStats() {
     var places = allPlaces();
-    var cities = {}, countries = {}, visits = 0, favorites = 0, toTry = 0;
+    var st = L.computeStats(places);
+    var visits = st.visits, favorites = st.favorites, toTry = 0;
     var byType = { work: 0, hotels: 0, restaurants: 0 };
     places.forEach(function (p) {
       byType[p._type]++;
-      if (p.city) cities[p.city.toLowerCase()] = p.city;
-      if (p.country) countries[p.country.toLowerCase()] = p.country;
-      visits += Number(p.visitCount) || 0;
-      if (p.favorite) favorites++;
       if (isToTry(p)) toTry++;
     });
     openSheet(function (sheet) {
@@ -1228,8 +1268,8 @@
       row('Preferiti', favorites);
       row('Da provare', toTry);
       row('Visite segnate', visits);
-      row('Città', Object.values(cities).sort().join(', ') || '—');
-      row('Paesi', Object.values(countries).sort().join(', ') || '—');
+      row('Città', st.cities.join(', ') || '—');
+      row('Paesi', st.countries.join(', ') || '—');
       sheet.appendChild(dl);
     });
   }
@@ -1274,5 +1314,6 @@
   loadAll().then(function () {
     render();
     locate(false);
+    enrichGeo();
   });
 })();

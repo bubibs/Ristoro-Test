@@ -67,4 +67,36 @@ check('ricerca globale su nome città tag note', () => {
   assert.ok(!L.matchesSearch(p, 'milano'));
 });
 
+
+check('posti vecchi senza city/country: citta dall indirizzo, GPS ignorato', () => {
+  assert.strictEqual(L.parseCityFromAddress('Via Roma 12, Verona'), 'Verona');
+  assert.strictEqual(L.parseCityFromAddress('Via Roma 12, 37121 Verona'), 'Verona');
+  assert.strictEqual(L.parseCityFromAddress('[GPS]: 45.4384, 10.9916'), '');
+  assert.strictEqual(L.parseCityFromAddress(''), '');
+  assert.strictEqual(L.parseCityFromAddress('Solo nome'), '');
+  assert.deepStrictEqual(
+    L.deriveGeo({ address: 'Via Roma 12, Verona', lat: 45.44, lng: 10.99 }),
+    { city: 'Verona', country: '' });
+  assert.deepStrictEqual(
+    L.deriveGeo({ city: 'Brescia', country: 'Italia', address: '[GPS]: 45.5, 10.2' }),
+    { city: 'Brescia', country: 'Italia' });
+});
+
+check('statistiche con dati vecchi e arricchiti', () => {
+  const st = L.computeStats([
+    { address: '[GPS]: 45.54, 10.21', lat: 45.54, lng: 10.21 },
+    { address: 'Via Roma 12, Verona', lat: 45.44, lng: 10.99 },
+    { city: 'Brescia', country: 'Italia', visitCount: 3, favorite: true },
+    { city: 'brescia', country: 'Italia' },
+    { city: 'Monaco', country: 'Germania', visitCount: 2 }
+  ]);
+  assert.strictEqual(st.total, 5);
+  assert.deepStrictEqual(st.cities, ['Brescia', 'Monaco', 'Verona']);
+  assert.deepStrictEqual(st.countries, ['Germania', 'Italia']);
+  assert.strictEqual(st.visits, 5);
+  assert.strictEqual(st.favorites, 1);
+  assert.strictEqual(L.geoCacheKey(45.5416, 10.2118), '45.54,10.21');
+  assert.strictEqual(L.geoCacheKey(null, 10), '');
+});
+
 console.log(passed + '/' + passed + ' test superati');

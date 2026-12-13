@@ -98,6 +98,51 @@
     return q.split(/\s+/).every(function (word) { return hay.indexOf(word) !== -1; });
   }
 
+
+  // I posti salvati con la vecchia app non hanno city/country:
+  // l'indirizzo e' spesso "[GPS]: lat, lng" oppure "Via X 9, Citta'".
+  function parseCityFromAddress(address) {
+    var a = String(address || '').trim();
+    if (!a || /gps/i.test(a)) return '';
+    var parts = a.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (parts.length < 2) return '';
+    var last = parts[parts.length - 1].replace(/^\d{4,5}\s+/, '').trim();
+    if (!last || /\d/.test(last)) return '';
+    return last;
+  }
+
+  function deriveGeo(place) {
+    place = place || {};
+    return {
+      city: String(place.city || '').trim() || parseCityFromAddress(place.address),
+      country: String(place.country || '').trim()
+    };
+  }
+
+  function geoCacheKey(lat, lng) {
+    var a = toNumber(lat), b = toNumber(lng);
+    if (a === null || b === null) return '';
+    return a.toFixed(2) + ',' + b.toFixed(2);
+  }
+
+  function computeStats(places) {
+    var cities = {}, countries = {}, visits = 0, favorites = 0;
+    (places || []).forEach(function (p) {
+      var g = deriveGeo(p);
+      if (g.city && !cities[g.city.toLowerCase()]) cities[g.city.toLowerCase()] = g.city;
+      if (g.country && !countries[g.country.toLowerCase()]) countries[g.country.toLowerCase()] = g.country;
+      visits += Number(p.visitCount) || 0;
+      if (p.favorite) favorites++;
+    });
+    return {
+      total: (places || []).length,
+      cities: Object.values(cities).sort(function (a, b) { return a.localeCompare(b, 'it'); }),
+      countries: Object.values(countries).sort(function (a, b) { return a.localeCompare(b, 'it'); }),
+      visits: visits,
+      favorites: favorites
+    };
+  }
+
   var api = {
     escapeHtml: escapeHtml,
     toNumber: toNumber,
@@ -108,7 +153,11 @@
     formatDistance: formatDistance,
     formatPrice: formatPrice,
     formatDateIt: formatDateIt,
-    matchesSearch: matchesSearch
+    matchesSearch: matchesSearch,
+    parseCityFromAddress: parseCityFromAddress,
+    deriveGeo: deriveGeo,
+    geoCacheKey: geoCacheKey,
+    computeStats: computeStats
   };
 
   root.RistoroLogic = api;
