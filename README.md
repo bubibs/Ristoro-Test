@@ -5,13 +5,13 @@ Produzione `bubibs/ristoro` e dati reali non toccati.
 
 ## Dati
 
-- La copia usa **solo** le collezioni Firestore `work_test`, `hotels_test`,
-  `restaurants_test`.
-- I dati reali **non** sono stati copiati: scelta prudente, così telefoni e note
-  veri non vengono duplicati in collezioni di prova potenzialmente aperte.
-- Al primo avvio, se le collezioni di prova sono vuote, vengono caricati 4 posti
-  chiaramente finti con badge “Esempio finto”. Se le regole Firestore bloccano
-  la scrittura, l'app mostra comunque gli esempi in memoria.
+- Dal 13 dic 2026, per decisione di Fabio, la copia è collegata alle
+  collezioni Firestore **reali** `work`, `hotels`, `restaurants`: vede gli
+  stessi luoghi dell'app attuale, senza duplicati.
+- Nessun seeding: l'app non scrive mai posti di esempio. Se una collezione
+  è vuota, resta vuota.
+- Attenzione: modifiche ed eliminazioni nella copia di prova toccano i dati
+  veri (eliminazione con annulla per 6 secondi).
 - Modalità anteprima senza cloud: aprire `index.html?demo=1`.
 
 ## Novità

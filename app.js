@@ -1,4 +1,4 @@
-// Ristoro — copia di prova (implementazione nuova, dati *_test)
+// Ristoro — copia di prova collegata ai dati reali (work/hotels/restaurants)
 (function () {
   'use strict';
   var L = window.RistoroLogic;
@@ -8,7 +8,7 @@
     restaurants: { label: 'Ristoranti & Mense', singular: 'Ristorante', icon: '🍽️' }
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
-  var CACHE_KEY = 'ristoro_test_cache_v1';
+  var CACHE_KEY = 'ristoro_cache_v2';
 
   var state = {
     view: 'home',
@@ -121,7 +121,6 @@
       state.loaded = true;
       state.loadError = null;
       saveCache();
-      await maybeSeedExamples();
     } catch (err) {
       console.error(err);
       state.loaded = true;
@@ -131,31 +130,6 @@
     }
   }
 
-  async function maybeSeedExamples() {
-    var total = allPlaces().length;
-    if (total > 0) return;
-    // Solo collezioni *_test, posti chiaramente finti, una volta sola.
-    try {
-      for (var type of Object.keys(DEMO_PLACES)) {
-        for (var place of DEMO_PLACES[type]) {
-          var copy = Object.assign({}, place);
-          delete copy.id;
-          copy.createdAt = new Date().toISOString();
-          copy.updatedAt = copy.createdAt;
-          copy.example = true;
-          await window.DB.addPlace(type, copy);
-        }
-      }
-      var results = await Promise.all(['work', 'hotels', 'restaurants'].map(function (t) {
-        return window.DB.getPlaces(t);
-      }));
-      state.places = { work: results[0], hotels: results[1], restaurants: results[2] };
-      saveCache();
-    } catch (err) {
-      console.warn('Esempi non caricati (regole Firestore?)', err);
-      state.places = JSON.parse(JSON.stringify(DEMO_PLACES));
-    }
-  }
 
   async function persistUpdate(type, place, patch) {
     Object.assign(place, patch);
@@ -1192,7 +1166,7 @@
     openSheet(function (sheet) {
       sheet.appendChild(el('h2', '', 'Menu'));
       sheet.appendChild(el('div', 'muted small',
-        'Copia di prova: i dati stanno nelle collezioni *_test, separati da quelli veri.'));
+        'Copia di prova collegata ai tuoi dati veri: modifiche ed eliminazioni qui toccano i luoghi reali.'));
       var list = el('div', 'menu-list');
 
       var exportBtn = el('button', 'btn', '⬇ Esporta backup JSON');

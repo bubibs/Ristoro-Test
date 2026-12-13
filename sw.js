@@ -1,12 +1,12 @@
 // Service worker copia di prova: shell offline, network-first.
-const CACHE_NAME = 'ristoro-test-v1';
+const CACHE_NAME = 'ristoro-test-v2';
 const CORE = [
   './',
   './index.html',
   './style.css?v=1',
   './logic.js?v=1',
-  './firebase-db.js?v=1',
-  './app.js?v=1',
+  './firebase-db.js?v=2',
+  './app.js?v=2',
   './manifest.json',
   'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
   'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',

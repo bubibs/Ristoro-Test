@@ -1,6 +1,7 @@
 // Firebase per la COPIA DI PROVA Ristoro.
-// Sicurezza dati: scrive SOLO nelle collezioni *_test.
-// Le collezioni reali (work, hotels, restaurants) non vengono mai toccate.
+// Decisione di Fabio (13 dic 2026): collegata alle collezioni REALI
+// (work, hotels, restaurants), gli stessi luoghi dell'app attuale.
+// Nessun seeding: l'app non scrive mai posti di esempio.
 (function () {
   'use strict';
 
@@ -15,9 +16,9 @@
   };
 
   var COLLECTIONS = {
-    work: 'work_test',
-    hotels: 'hotels_test',
-    restaurants: 'restaurants_test'
+    work: 'work',
+    hotels: 'hotels',
+    restaurants: 'restaurants'
   };
 
   var db = null;
