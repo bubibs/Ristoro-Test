@@ -935,12 +935,6 @@
       sheet.appendChild(actions);
 
       var row2 = el('div', 'grid2'); row2.style.marginTop = '10px';
-      var visited = el('button', 'btn btn-gold', '✓ Ci sono stato oggi');
-      visited.onclick = async function () {
-        await markVisited(type, place);
-        closeSheet(); render();
-      };
-      row2.appendChild(visited);
       if (type === 'work' && p.lat != null && p.lng != null) {
         var near = el('button', 'btn', '🔎 Vicinanze');
         near.onclick = function () {
@@ -948,8 +942,8 @@
           closeSheet(); setView('home');
         };
         row2.appendChild(near);
+        sheet.appendChild(row2);
       }
-      sheet.appendChild(row2);
 
       var row3 = el('div', 'grid2'); row3.style.marginTop = '10px';
       var edit = el('button', 'btn', '✏️ Modifica');
