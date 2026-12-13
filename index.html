@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>TECNOSISTEM Trasferte — Prova</title>
+  <meta name="description" content="Copia di prova: dove dormire, mangiare e luoghi di intervento in trasferta.">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trasferte Test">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="./style.css?v=2">
+</head>
+<body>
+  <header class="app-header">
+    <div class="tricolore" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="header-row">
+      <div class="header-side header-side-left">
+        <span id="sync-status" class="sync-pill" title="Stato sincronizzazione">Cloud</span>
+      </div>
+      <div class="brand">
+        <div class="brand-name">TECNOSISTEM</div>
+        <div class="brand-sub">THE ITALIAN JOB</div>
+      </div>
+      <div class="header-side header-side-right">
+        <button id="menu-btn" class="icon-btn" aria-label="Menu">⋯</button>
+      </div>
+    </div>
+    <div class="test-banner">COPIA DI PROVA · dati separati da quelli veri</div>
+  </header>
+
+  <div id="offline-bar" class="offline-bar" hidden>Sei offline: vedi i dati salvati sul telefono, le modifiche si sincronizzano dopo.</div>
+
+  <main id="app-content" aria-live="polite"></main>
+
+  <nav class="bottom-nav" aria-label="Schede">
+    <button class="nav-item active" data-view="home"><span class="nav-ico">⌂</span><span>Home</span></button>
+    <button class="nav-item" data-view="work"><span class="nav-ico">▣</span><span>Lavoro</span></button>
+    <button class="nav-item" data-view="hotels"><span class="nav-ico">▤</span><span>Hotel</span></button>
+    <button class="nav-item" data-view="restaurants"><span class="nav-ico">♨</span><span>Pasti</span></button>
+  </nav>
+
+  <div id="sheet-root"></div>
+  <div id="undo-root"></div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-auth-compat.js"></script>
+  <script src="./logic.js?v=1"></script>
+  <script src="./firebase-db.js?v=1"></script>
+  <script src="./app.js?v=1"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function (err) {
+          console.warn('Service worker non registrato', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>

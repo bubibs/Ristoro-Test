@@ -1,0 +1,91 @@
+// Firebase per la COPIA DI PROVA Ristoro.
+// Sicurezza dati: scrive SOLO nelle collezioni *_test.
+// Le collezioni reali (work, hotels, restaurants) non vengono mai toccate.
+(function () {
+  'use strict';
+
+  var firebaseConfig = {
+    apiKey: 'AIzaSyBhxYec74MB6cd4rgMZe46boUajo5FiXlY',
+    authDomain: 'ristoro-99403.firebaseapp.com',
+    projectId: 'ristoro-99403',
+    storageBucket: 'ristoro-99403.firebasestorage.app',
+    messagingSenderId: '365616992371',
+    appId: '1:365616992371:web:f56c94437dc0dcc5e99a06',
+    measurementId: 'G-X2CRYNPEHQ'
+  };
+
+  var COLLECTIONS = {
+    work: 'work_test',
+    hotels: 'hotels_test',
+    restaurants: 'restaurants_test'
+  };
+
+  var db = null;
+  var auth = null;
+  var persistenceReady = Promise.resolve(false);
+
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    if (firebase.auth) auth = firebase.auth();
+    // Offline vero: cache locale Firestore (dati disponibili senza rete,
+    // scritture in coda e sincronizzate al ritorno della connessione).
+    persistenceReady = db.enablePersistence({ synchronizeTabs: true })
+      .then(function () { return true; })
+      .catch(function (err) {
+        console.warn('[Ristoro Test] Persistenza offline non attiva:', err && err.code);
+        return false;
+      });
+  } catch (err) {
+    console.error('[Ristoro Test] Firebase non inizializzato:', err);
+  }
+
+  function collectionFor(type) {
+    var name = COLLECTIONS[type];
+    if (!name) throw new Error('Tipo luogo sconosciuto: ' + type);
+    return db.collection(name);
+  }
+
+  window.DB = {
+    collections: COLLECTIONS,
+    isTestCopy: true,
+    persistenceReady: persistenceReady,
+
+    async getPlaces(type) {
+      var snap = await collectionFor(type).get();
+      return snap.docs.map(function (doc) {
+        return Object.assign({ id: doc.id }, doc.data());
+      });
+    },
+
+    async addPlace(type, data) {
+      var ref = await collectionFor(type).add(data);
+      return ref.id;
+    },
+
+    async updatePlace(type, id, data) {
+      await collectionFor(type).doc(id).update(data);
+    },
+
+    async deletePlace(type, id) {
+      await collectionFor(type).doc(id).delete();
+    },
+
+    // Login Google predisposto ma NON obbligatorio:
+    // finche' le regole Firestore non vengono chiuse da Fabio in console,
+    // la copia di prova resta utilizzabile senza bloccare l'accesso.
+    authUser: function () { return auth ? auth.currentUser : null; },
+    onAuth: function (cb) {
+      if (!auth) return function () {};
+      return auth.onAuthStateChanged(cb);
+    },
+    async signInGoogle() {
+      if (!auth) throw new Error('Auth non disponibile');
+      var provider = new firebase.auth.GoogleAuthProvider();
+      return auth.signInWithPopup(provider);
+    },
+    async signOut() {
+      if (auth) await auth.signOut();
+    }
+  };
+})();
