@@ -1,5 +1,5 @@
 // Service worker copia di prova: shell offline, network-first.
-const CACHE_NAME = 'ristoro-test-v5';
+const CACHE_NAME = 'ristoro-test-v6';
 const CORE = [
   './',
   './index.html',
@@ -8,6 +8,10 @@ const CORE = [
   './firebase-db.js?v=2',
   './app.js?v=4',
   './manifest.json',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
   'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',
   'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
   'https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js',
