@@ -1,5 +1,5 @@
 // Service worker copia di prova: shell offline, network-first.
-const CACHE_NAME = 'ristoro-test-v3';
+const CACHE_NAME = 'ristoro-test-v4';
 const CORE = [
   './',
   './index.html',

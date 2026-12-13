@@ -93,7 +93,6 @@ check('statistiche con dati vecchi e arricchiti', () => {
   assert.strictEqual(st.total, 5);
   assert.deepStrictEqual(st.cities, ['Brescia', 'Monaco', 'Verona']);
   assert.deepStrictEqual(st.countries, ['Germania', 'Italia']);
-  assert.strictEqual(st.visits, 5);
   assert.strictEqual(st.favorites, 1);
   assert.strictEqual(L.geoCacheKey(45.5416, 10.2118), '45.54,10.21');
   assert.strictEqual(L.geoCacheKey(null, 10), '');

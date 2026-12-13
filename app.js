@@ -239,8 +239,7 @@
     [
       [st.total, 'posti'],
       [st.cities.length, 'città'],
-      [st.countries.length || '—', 'paesi'],
-      [st.visits, 'visite']
+      [st.countries.length || '—', 'paesi']
     ].forEach(function (pair) {
       var box = el('div', 'stat');
       box.appendChild(el('b', '', String(pair[0])));
@@ -1251,7 +1250,7 @@
   function openStats() {
     var places = allPlaces();
     var st = L.computeStats(places);
-    var visits = st.visits, favorites = st.favorites, toTry = 0;
+    var favorites = st.favorites, toTry = 0;
     var byType = { work: 0, hotels: 0, restaurants: 0 };
     places.forEach(function (p) {
       byType[p._type]++;
@@ -1267,7 +1266,6 @@
       row('Ristoranti', byType.restaurants);
       row('Preferiti', favorites);
       row('Da provare', toTry);
-      row('Visite segnate', visits);
       row('Città', st.cities.join(', ') || '—');
       row('Paesi', st.countries.join(', ') || '—');
       sheet.appendChild(dl);

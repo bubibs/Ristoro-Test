@@ -92,7 +92,7 @@ h3{margin:22px 0 10px;font-size:1.05rem}
   box-shadow:0 0 0 8px rgba(56,189,248,.25);animation:pulse 2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 4px rgba(56,189,248,.35)}70%{box-shadow:0 0 0 16px rgba(56,189,248,0)}100%{box-shadow:0 0 0 4px rgba(56,189,248,0)}}
 .address-box{margin-top:10px;color:var(--muted);font-size:.92rem}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:16px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0 4px}
 .stat{background:linear-gradient(180deg,var(--surface2),var(--surface));border:1px solid var(--border);
   border-radius:16px;padding:12px 8px;text-align:center}
 .stat b{display:block;font-size:1.25rem;color:var(--gold)}

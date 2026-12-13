@@ -126,19 +126,17 @@
   }
 
   function computeStats(places) {
-    var cities = {}, countries = {}, visits = 0, favorites = 0;
+    var cities = {}, countries = {}, favorites = 0;
     (places || []).forEach(function (p) {
       var g = deriveGeo(p);
       if (g.city && !cities[g.city.toLowerCase()]) cities[g.city.toLowerCase()] = g.city;
       if (g.country && !countries[g.country.toLowerCase()]) countries[g.country.toLowerCase()] = g.country;
-      visits += Number(p.visitCount) || 0;
       if (p.favorite) favorites++;
     });
     return {
       total: (places || []).length,
       cities: Object.values(cities).sort(function (a, b) { return a.localeCompare(b, 'it'); }),
       countries: Object.values(countries).sort(function (a, b) { return a.localeCompare(b, 'it'); }),
-      visits: visits,
       favorites: favorites
     };
   }
