@@ -9,6 +9,7 @@
   };
   var DEMO = /[?&]demo=1\b/.test(location.search);
   var CACHE_KEY = 'ristoro_cache_v2';
+  var GEO_CACHE_KEY = 'ristoro_geo_cache_v1';
 
   var state = {
     view: 'home',
@@ -112,12 +113,13 @@
       return;
     }
     var hadCache = loadCache();
-    if (hadCache) render();
+    if (hadCache) { applyCachedGeo(); render(); }
     try {
       var results = await Promise.all(['work', 'hotels', 'restaurants'].map(function (t) {
         return window.DB.getPlaces(t);
       }));
       state.places = { work: results[0], hotels: results[1], restaurants: results[2] };
+      applyCachedGeo();
       state.loaded = true;
       state.loadError = null;
       saveCache();
@@ -135,48 +137,61 @@
   // Citta'/paese dei posti vecchi: derivati in lettura, mai scritti su Firestore.
   // 1) dall'indirizzo se contiene la citta'; 2) reverse-geocoding dalle
   // coordinate con cache locale permanente (una volta sola per zona).
-  var GEO_CACHE_KEY = 'ristoro_geo_cache_v1';
   var enrichingGeo = false;
   function loadGeoCache() {
-    try { return JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}'); } catch (e) { return {}; }
+    try { return L.sanitizeGeoCache(JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}')); }
+    catch (e) { return {}; }
   }
-  function applyGeo(place, geo) {
-    var changed = false;
-    if (!place.city && geo.city) { place.city = geo.city; changed = true; }
-    if (!place.country && geo.country) { place.country = geo.country; changed = true; }
-    return changed;
+  function saveGeoCache(cache) {
+    try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+  }
+  // Citta'/paese da indirizzo + cache locale, subito e anche offline.
+  function applyCachedGeo() {
+    if (DEMO) return false;
+    // Riferimenti veri (non le copie di allPlaces): la citta'/paese
+    // devono restare sui posti in stato e nella cache locale.
+    var refs = [];
+    Object.keys(TYPES).forEach(function (t) { refs = refs.concat(state.places[t]); });
+    return L.applyGeoCache(refs, loadGeoCache()) > 0;
+  }
+  function updateStatsStrip() {
+    var old = document.querySelector('.stats');
+    if (old && old.parentNode) old.parentNode.replaceChild(statsStrip(), old);
   }
   async function enrichGeo() {
     if (DEMO || enrichingGeo) return;
     enrichingGeo = true;
     try {
       var cache = loadGeoCache();
-      var changed = false;
-      var pending = [];
-      Object.keys(TYPES).forEach(function (type) {
-        state.places[type].forEach(function (place) {
-          if (applyGeo(place, L.deriveGeo(place))) changed = true;
-          if ((!place.city || !place.country) && place.lat != null && place.lng != null) {
-            pending.push(place);
-          }
-        });
-      });
-      var done = 0;
-      for (var i = 0; i < pending.length; i++) {
-        var place = pending[i];
-        var key = L.geoCacheKey(place.lat, place.lng);
-        if (!key) continue;
-        if (!cache[key]) {
-          var info = await reverseGeocode(place.lat, place.lng);
-          cache[key] = { city: info ? info.city : '', country: info ? info.country : '' };
-          try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
-          await new Promise(function (r) { setTimeout(r, 1100); }); // rispetto limiti Nominatim
+      saveGeoCache(cache); // rimuove eventuali esiti vuoti salvati in passato
+      if (applyCachedGeo()) { saveCache(); updateStatsStrip(); }
+      // Una richiesta per zona (chiave), non per posto.
+      var todo = {};
+      allPlaces().forEach(function (place) {
+        if (L.needsGeoFetch(place, cache)) {
+          var key = L.geoCacheKey(place.lat, place.lng);
+          if (key && !todo[key]) todo[key] = place;
         }
-        if (applyGeo(place, cache[key])) changed = true;
-        done++;
-        if (done % 8 === 0 && changed) { saveCache(); render(); }
+      });
+      var keys = Object.keys(todo);
+      for (var i = 0; i < keys.length; i++) {
+        var place = todo[keys[i]];
+        var info = await reverseGeocode(place.lat, place.lng);
+        if (info && (info.city || info.country)) {
+          var prev = cache[keys[i]] || {};
+          cache[keys[i]] = {
+            city: info.city || prev.city || '',
+            country: info.country || prev.country || ''
+          };
+          saveGeoCache(cache);
+          if (applyCachedGeo()) { saveCache(); updateStatsStrip(); }
+        }
+        // Esito vuoto/non riuscito: NON si salva in cache, si riprova
+        // alla prossima apertura o al ritorno della connessione.
+        if (i < keys.length - 1) {
+          await new Promise(function (r) { setTimeout(r, 1100); }); // limiti Nominatim
+        }
       }
-      if (changed) { saveCache(); render(); }
     } catch (e) { console.warn('Arricchimento citta/paese non riuscito', e); }
     enrichingGeo = false;
   }
@@ -681,19 +696,40 @@
   }
 
   async function reverseGeocode(lat, lng) {
+    var out = null;
     try {
       var res = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&accept-language=it&lat=' +
         encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng));
       var data = await res.json();
       var a = data.address || {};
-      return {
+      out = {
         label: [a.road, a.house_number, a.city || a.town || a.village].filter(Boolean).join(', ') ||
           (data.display_name || '').split(',').slice(0, 2).join(', '),
         address: [a.road, a.house_number].filter(Boolean).join(' '),
         city: a.city || a.town || a.village || a.municipality || '',
         country: a.country || ''
       };
-    } catch (e) { return null; }
+    } catch (e) { out = null; }
+    if (!out || !out.country) {
+      // Fallback gratuito senza chiave: se Nominatim e' irraggiungibile o
+      // incompleto, il paese deve comunque arrivare.
+      try {
+        var res2 = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' +
+          encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lng) + '&localityLanguage=it');
+        var d2 = await res2.json();
+        var city2 = d2.city || d2.locality || '';
+        var country2 = d2.countryName || '';
+        if (city2 || country2) {
+          out = {
+            label: (out && out.label) || [city2, country2].filter(Boolean).join(', '),
+            address: (out && out.address) || '',
+            city: (out && out.city) || city2,
+            country: country2
+          };
+        }
+      } catch (e) { /* resta out (anche null): il chiamante riprovera' */ }
+    }
+    return out;
   }
 
   async function geocode(query) {
@@ -714,7 +750,7 @@
     $('#sheet-root').appendChild(backdrop);
     return sheet;
   }
-  function closeSheet() { $('#sheet-root').innerHTML = ''; }
+  function closeSheet() { $('#sheet-root').innerHTML = ''; maybeShowUpdateBanner(); }
 
   function field(labelText, input) {
     var wrap = el('div', 'field');
@@ -1301,12 +1337,72 @@
     btn.addEventListener('click', function () { setView(btn.dataset.view); });
   });
   $('#menu-btn').onclick = openMenu;
-  window.addEventListener('online', updateOnline);
+  window.addEventListener('online', function () { updateOnline(); enrichGeo(); checkForUpdate(); });
   window.addEventListener('offline', updateOnline);
   if (window.DB && window.DB.onAuth) {
     window.DB.onAuth(function (user) { state.user = user; });
   }
 
+  // ---------- aggiornamento app (come Orari) ----------
+  // Nuova versione: piccolo banner, ricarica SOLO al tocco di Fabio.
+  // Mai ricarica forzata da sola (rischio perdere dati mentre compila).
+  var updatePending = false;
+  var updateDismissed = false;
+  var swRegistration = null;
+  function maybeShowUpdateBanner() {
+    if (!updatePending || updateDismissed) return;
+    if (document.querySelector('.update-banner')) return;
+    var sheetRoot = $('#sheet-root');
+    if (sheetRoot && sheetRoot.children.length) return; // sta compilando: aspetta
+    var bar = el('div', 'update-banner');
+    bar.setAttribute('role', 'button');
+    bar.appendChild(el('span', '', 'Nuova versione disponibile — tocca per aggiornare'));
+    var close = el('button', 'update-banner-close', '×');
+    close.setAttribute('aria-label', 'Chiudi');
+    close.onclick = function (e) {
+      e.stopPropagation();
+      updateDismissed = true;
+      bar.remove();
+    };
+    bar.appendChild(close);
+    bar.onclick = function () { window.location.reload(); };
+    document.body.appendChild(bar);
+  }
+  function markUpdateReady() {
+    updatePending = true;
+    maybeShowUpdateBanner();
+  }
+  function checkForUpdate() {
+    if (swRegistration) swRegistration.update().catch(function () {});
+  }
+  function setupServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol.indexOf('http') !== 0) return;
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController) markUpdateReady();
+    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(function (reg) {
+        swRegistration = reg;
+        if (reg.waiting && hadController) markUpdateReady();
+        reg.addEventListener('updatefound', function () {
+          var worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && hadController) markUpdateReady();
+          });
+        });
+        checkForUpdate();
+      })
+      .catch(function (err) { console.warn('Service worker non registrato', err); });
+    setInterval(checkForUpdate, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
+    window.addEventListener('focus', checkForUpdate);
+  }
+
+  setupServiceWorker();
   updateOnline();
   render();
   loadAll().then(function () {

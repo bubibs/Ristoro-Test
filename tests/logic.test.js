@@ -98,4 +98,45 @@ check('statistiche con dati vecchi e arricchiti', () => {
   assert.strictEqual(L.geoCacheKey(null, 10), '');
 });
 
+check('cache geo: esiti vuoti rimossi, sola citta riprova per il paese', () => {
+  const cache = L.sanitizeGeoCache({
+    '45.54,10.21': { city: '', country: '' },          // fallimento salvato: da buttare
+    '45.44,10.99': { city: 'Verona', country: '' },    // parziale: resta, ma si riprova
+    '45.46,9.19': { city: 'Milano', country: 'Italia' }
+  });
+  assert.deepStrictEqual(Object.keys(cache).sort(), ['45.44,10.99', '45.46,9.19']);
+  const old = { address: '[GPS]: 45.54, 10.21', lat: 45.54, lng: 10.21 };
+  assert.strictEqual(L.needsGeoFetch(old, cache), true); // nessuna cache utile
+  const partial = { address: '[GPS]: 45.44, 10.99', lat: 45.44, lng: 10.99 };
+  assert.strictEqual(L.needsGeoFetch(partial, cache), true); // manca il paese
+  const full = { address: '[GPS]: 45.46, 9.19', lat: 45.46, lng: 9.19 };
+  assert.strictEqual(L.needsGeoFetch(full, cache), false); // cache completa
+});
+
+check('cache completa applicata subito: paesi = 1 anche offline', () => {
+  const places = [
+    { address: '[GPS]: 45.54, 10.21', lat: 45.5416, lng: 10.2118 },
+    { address: 'Via Roma 12, Verona', lat: 45.4384, lng: 10.9916 }
+  ];
+  const cache = {
+    '45.54,10.21': { city: 'Brescia', country: 'Italia' },
+    '45.44,10.99': { city: 'Verona', country: 'Italia' }
+  };
+  L.applyGeoCache(places, cache);
+  const st = L.computeStats(places);
+  assert.deepStrictEqual(st.cities, ['Brescia', 'Verona']);
+  assert.deepStrictEqual(st.countries, ['Italia']);
+  assert.strictEqual(L.needsGeoFetch(places[0], cache), false);
+});
+
+check('cache con sola citta: citta visibile, paese ancora da risolvere', () => {
+  const places = [{ address: '[GPS]: 45.44, 10.99', lat: 45.44, lng: 10.99 }];
+  const cache = { '45.44,10.99': { city: 'Verona', country: '' } };
+  L.applyGeoCache(places, cache);
+  const st = L.computeStats(places);
+  assert.deepStrictEqual(st.cities, ['Verona']);
+  assert.deepStrictEqual(st.countries, []);
+  assert.strictEqual(L.needsGeoFetch(places[0], cache), true);
+});
+
 console.log(passed + '/' + passed + ' test superati');

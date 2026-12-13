@@ -125,6 +125,52 @@
     return a.toFixed(2) + ',' + b.toFixed(2);
   }
 
+  // Cache reverse-geocoding: un esito vuoto (rete assente, servizio giu')
+  // NON deve restare salvato per sempre, altrimenti citta'/paese non vengono
+  // mai riprovati e la statistica Paesi resta vuota.
+  function sanitizeGeoCache(cache) {
+    var out = {};
+    Object.keys(cache || {}).forEach(function (key) {
+      var e = cache[key] || {};
+      var city = String(e.city || '').trim();
+      var country = String(e.country || '').trim();
+      if (city || country) out[key] = { city: city, country: country };
+    });
+    return out;
+  }
+
+  function applyGeoEntry(place, entry) {
+    if (!place || !entry) return false;
+    var changed = false;
+    if (!place.city && entry.city) { place.city = entry.city; changed = true; }
+    if (!place.country && entry.country) { place.country = entry.country; changed = true; }
+    return changed;
+  }
+
+  // Applica subito indirizzo + cache locale (anche offline): i numeri in
+  // Home devono essere giusti appena la pagina si apre, senza aspettare rete.
+  function applyGeoCache(places, cache) {
+    var changed = 0;
+    (places || []).forEach(function (place) {
+      if (applyGeoEntry(place, deriveGeo(place))) changed++;
+      var key = geoCacheKey(place.lat, place.lng);
+      if (key && cache && applyGeoEntry(place, cache[key])) changed++;
+    });
+    return changed;
+  }
+
+  // Serve una nuova richiesta solo se manca ancora citta' o paese e la cache
+  // non li fornisce (cache con sola citta' -> si riprova per il paese).
+  function needsGeoFetch(place, cache) {
+    if (!place || place.lat == null || place.lng == null) return false;
+    var key = geoCacheKey(place.lat, place.lng);
+    if (!key) return false;
+    var entry = (cache && cache[key]) || {};
+    var city = String(place.city || '').trim() || parseCityFromAddress(place.address) || entry.city;
+    var country = String(place.country || '').trim() || entry.country;
+    return !city || !country;
+  }
+
   function computeStats(places) {
     var cities = {}, countries = {}, favorites = 0;
     (places || []).forEach(function (p) {
@@ -155,6 +201,10 @@
     parseCityFromAddress: parseCityFromAddress,
     deriveGeo: deriveGeo,
     geoCacheKey: geoCacheKey,
+    sanitizeGeoCache: sanitizeGeoCache,
+    applyGeoEntry: applyGeoEntry,
+    applyGeoCache: applyGeoCache,
+    needsGeoFetch: needsGeoFetch,
     computeStats: computeStats
   };
 
